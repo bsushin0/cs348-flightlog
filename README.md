@@ -1,36 +1,28 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AeroLog
 
-## Getting Started
+A flight log for pilots, frequent flyers and plane spotters. You can log flights you flew, flew on, or spotted, then see stats across aircraft, airlines and airports. This is my CS348 database project.
 
-First, run the development server:
+Stack: Next.js (App Router), TypeScript, Tailwind CSS, PostgreSQL on Neon, `pg` for database access.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Run it locally
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+1. Install Node 22 or 24 (LTS). Node 25 breaks the Tailwind native build.
+2. `npm install`
+3. Copy `.env.example` to `.env.local` and paste your Neon connection string as `DATABASE_URL`.
+4. `npm run db:setup` creates the tables and loads the sample data. It drops and recreates the tables, so only run it on a database you don't mind resetting.
+5. `npm run dev`, then open http://localhost:3000
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## What's in the repo
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `db/schema.sql`, `db/seed.sql`, `db/setup.mjs`: tables, sample data, and the setup script
+- `src/lib/`: database code (`db.ts`, `flights.ts`, `lookups.ts`, `report.ts`, `validation.ts`)
+- `src/app/flights/`: Requirement 1, add / edit / delete flights
+- `src/app/reports/`: Requirement 2, the filtered report
+- `docs/database-design.md`: Stage 2 database design
+- `docs/stage2-demo-script.md`: what I show in the Stage 2 demo
 
-## Learn More
+## AI Usage
 
-To learn more about Next.js, take a look at the following resources:
+I used Claude (Anthropic) while building this project. It helped with the database schema, the sample data, the Next.js pages and server actions, the report SQL, and a first draft of the docs in `docs/`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+How I verified and changed the output: _(fill in before the Stage 3 demo: what I read, ran, tested against the Neon and Next.js docs, and edited myself)_

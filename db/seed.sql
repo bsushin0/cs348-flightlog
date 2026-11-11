@@ -1,0 +1,102 @@
+-- Sample data for demos. Run after schema.sql.
+INSERT INTO flight_roles (role_code, label, onboard) VALUES
+  ('piloted','Piloted',TRUE), ('passenger','Passenger',TRUE), ('spotted','Spotted',FALSE);
+
+INSERT INTO airlines (name, iata_code, icao_code, country) VALUES
+  ('United Airlines','UA','UAL','United States'),
+  ('American Airlines','AA','AAL','United States'),
+  ('Delta Air Lines','DL','DAL','United States'),
+  ('Southwest Airlines','WN','SWA','United States'),
+  ('JetBlue','B6','JBU','United States'),
+  ('Air India','AI','AIC','India'),
+  ('Emirates','EK','UAE','United Arab Emirates'),
+  ('Qatar Airways','QR','QTR','Qatar'),
+  ('Lufthansa','LH','DLH','Germany'),
+  ('British Airways','BA','BAW','United Kingdom'),
+  ('Singapore Airlines','SQ','SIA','Singapore');
+
+INSERT INTO airports (iata_code, icao_code, name, city, country, latitude, longitude) VALUES
+  ('ORD','KORD','O''Hare International','Chicago','United States',41.97420,-87.90730),
+  ('LAF','KLAF','Purdue University Airport','West Lafayette','United States',40.41230,-86.93690),
+  ('IND','KIND','Indianapolis International','Indianapolis','United States',39.71730,-86.29440),
+  ('EWR','KEWR','Newark Liberty International','Newark','United States',40.69250,-74.16870),
+  ('JFK','KJFK','John F. Kennedy International','New York','United States',40.64130,-73.77810),
+  ('LGA','KLGA','LaGuardia','New York','United States',40.77690,-73.87400),
+  ('PHL','KPHL','Philadelphia International','Philadelphia','United States',39.87190,-75.24110),
+  ('TTN','KTTN','Trenton-Mercer','Trenton','United States',40.27670,-74.81350),
+  ('ATL','KATL','Hartsfield-Jackson Atlanta International','Atlanta','United States',33.64070,-84.42770),
+  ('LAX','KLAX','Los Angeles International','Los Angeles','United States',33.94160,-118.40850),
+  ('SFO','KSFO','San Francisco International','San Francisco','United States',37.62130,-122.37900),
+  ('DFW','KDFW','Dallas/Fort Worth International','Dallas','United States',32.89980,-97.04030),
+  ('DEN','KDEN','Denver International','Denver','United States',39.85610,-104.67370),
+  ('MKE','KMKE','Milwaukee Mitchell International','Milwaukee','United States',42.94720,-87.89660),
+  ('BOS','KBOS','Boston Logan International','Boston','United States',42.36560,-71.00960),
+  ('MIA','KMIA','Miami International','Miami','United States',25.79590,-80.28700),
+  ('LHR','EGLL','Heathrow','London','United Kingdom',51.47000,-0.45430),
+  ('FRA','EDDF','Frankfurt Airport','Frankfurt','Germany',50.03790,8.56220),
+  ('DXB','OMDB','Dubai International','Dubai','United Arab Emirates',25.25320,55.36570),
+  ('DOH','OTHH','Hamad International','Doha','Qatar',25.27310,51.60810),
+  ('HYD','VOHS','Rajiv Gandhi International','Hyderabad','India',17.24030,78.42940),
+  ('SIN','WSSS','Changi','Singapore','Singapore',1.36440,103.99150);
+
+INSERT INTO aircraft_types (icao_code, manufacturer, model, category) VALUES
+  ('B738','Boeing','737-800','Narrowbody jet'),
+  ('B38M','Boeing','737 MAX 8','Narrowbody jet'),
+  ('A320','Airbus','A320-200','Narrowbody jet'),
+  ('A21N','Airbus','A321neo','Narrowbody jet'),
+  ('B772','Boeing','777-200','Widebody jet'),
+  ('B77W','Boeing','777-300ER','Widebody jet'),
+  ('B788','Boeing','787-8 Dreamliner','Widebody jet'),
+  ('B789','Boeing','787-9 Dreamliner','Widebody jet'),
+  ('B748','Boeing','747-8','Widebody jet'),
+  ('A359','Airbus','A350-900','Widebody jet'),
+  ('A388','Airbus','A380-800','Widebody jet'),
+  ('E75L','Embraer','E175','Regional jet'),
+  ('CRJ9','Bombardier','CRJ-900','Regional jet'),
+  ('C172','Cessna','172 Skyhawk','Light piston'),
+  ('PA28','Piper','PA-28 Cherokee','Light piston'),
+  ('SR22','Cirrus','SR22','Light piston');
+
+-- Lookups by code so the seed does not depend on generated ids.
+INSERT INTO flights (flight_date, role_code, airline_id, flight_number, aircraft_type_id, registration,
+                     origin_airport_id, dest_airport_id, duration_minutes, notes)
+SELECT v.d::date, v.role,
+       (SELECT airline_id FROM airlines WHERE iata_code = v.al),
+       v.fn,
+       (SELECT aircraft_type_id FROM aircraft_types WHERE icao_code = v.ac),
+       v.reg,
+       (SELECT airport_id FROM airports WHERE iata_code = v.o),
+       (SELECT airport_id FROM airports WHERE iata_code = v.de),
+       v.mins, v.notes
+FROM (VALUES
+  ('2025-05-17','passenger','UA','UA1234','B738',NULL,'EWR','ORD',150,'Flight home after finals'),
+  ('2025-05-20','passenger','UA','UA2210','E75L',NULL,'ORD','LAF',55,NULL),
+  ('2025-06-03','passenger','AI','AI102','B77W',NULL,'EWR','HYD',905,'Long haul, aisle seat'),
+  ('2025-07-18','passenger','AI','AI101','B788',NULL,'HYD','EWR',950,NULL),
+  ('2025-08-09','piloted',NULL,NULL,'C172','N172PU','LAF','LAF',70,'Pattern work and a short local flight'),
+  ('2025-08-23','piloted',NULL,NULL,'C172','N172PU','LAF','IND',45,'First cross-country'),
+  ('2025-08-23','piloted',NULL,NULL,'C172','N172PU','IND','LAF',48,'Return leg'),
+  ('2025-09-14','passenger','DL','DL410','A21N',NULL,'ATL','LAX',285,NULL),
+  ('2025-09-27','spotted','EK','EK203','A388',NULL,'JFK','DXB',NULL,'Spotted the A380 from the observation area'),
+  ('2025-10-05','spotted','BA','BA112','B772',NULL,'JFK','LHR',NULL,NULL),
+  ('2025-10-12','passenger','AA','AA1182','A320',NULL,'ORD','MIA',185,NULL),
+  ('2025-11-26','passenger','UA','UA600','B738',NULL,'ORD','EWR',130,'Thanksgiving trip'),
+  ('2025-12-14','passenger','QR','QR8','B789',NULL,'EWR','DOH',765,'Connecting to Hyderabad'),
+  ('2025-12-15','passenger','QR','QR1016','A359',NULL,'DOH','HYD',230,NULL),
+  ('2026-01-04','passenger','QR','QR1015','A359',NULL,'HYD','DOH',245,NULL),
+  ('2026-01-05','passenger','QR','QR701','B77W',NULL,'DOH','EWR',825,NULL),
+  ('2026-02-08','piloted',NULL,NULL,'PA28','N8421P','LAF','LAF',60,'Winter flying, crosswind landings'),
+  ('2026-02-21','passenger','WN','WN3345','B38M',NULL,'IND','DEN',165,NULL),
+  ('2026-02-28','passenger','WN','WN1980','B38M',NULL,'DEN','IND',150,NULL),
+  ('2026-03-15','spotted','LH','LH400','B748',NULL,'EWR','FRA',NULL,NULL),
+  ('2026-03-29','passenger','B6','B6615','A320',NULL,'EWR','BOS',70,NULL),
+  ('2026-04-11','piloted',NULL,NULL,'SR22','N522CD','LAF','MKE',85,'First time in a glass cockpit'),
+  ('2026-04-12','piloted',NULL,NULL,'SR22','N522CD','MKE','LAF',80,NULL),
+  ('2026-05-09','passenger','UA','UA2288','E75L',NULL,'IND','ORD',60,NULL),
+  ('2026-05-10','passenger','UA','UA904','B772',NULL,'ORD','EWR',125,NULL),
+  ('2026-06-14','passenger','SQ','SQ21','A359',NULL,'EWR','SIN',1130,'Visiting for a week'),
+  ('2026-06-22','passenger','SQ','SQ22','A359',NULL,'SIN','EWR',1155,NULL),
+  ('2026-08-30','piloted',NULL,NULL,'C172','N172PU','LAF','LAF',55,'Back at Purdue for the fall'),
+  ('2026-09-19','spotted','DL','DL88','B788',NULL,'ATL','LAX',NULL,NULL),
+  ('2026-10-17','passenger','AA','AA2423','A21N',NULL,'DFW','ORD',150,NULL)
+) AS v(d, role, al, fn, ac, reg, o, de, mins, notes);
