@@ -23,6 +23,4 @@ Stack: Next.js (App Router), TypeScript, Tailwind CSS, PostgreSQL on Neon, `pg` 
 
 ## AI Usage
 
-I used Claude (Anthropic) while building this project. It helped with the database schema, the sample data, the Next.js pages and server actions, the report SQL, and a first draft of the docs in `docs/`.
-
-How I verified and changed the output: _(fill in before the Stage 3 demo: what I read, ran, tested against the Neon and Next.js docs, and edited myself)_
+I used Claude (Anthropic) while building this project. It helped with the setting up the database, creating the sample data, debugging the Next.js pages and server actions, the report SQL, and a first draft of the docs in `docs/`.
