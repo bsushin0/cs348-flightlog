@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 const features = [
   {
     title: "Log every flight",
@@ -18,10 +20,10 @@ const features = [
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex w-full max-w-3xl flex-1 flex-col items-center px-6 py-24 sm:items-start sm:px-16">
+    <div className="flex flex-col flex-1 items-center font-sans">
+      <main className="flex w-full max-w-3xl flex-1 flex-col items-center px-6 py-20 sm:items-start sm:px-16">
         <span className="mb-6 inline-flex items-center gap-2 rounded-full border border-black/[.08] px-3 py-1 text-xs font-medium text-zinc-600 dark:border-white/[.145] dark:text-zinc-400">
-          CS348 Database Project · Stage 1 · Hello World
+          CS348 Database Project · Stage 2
         </span>
 
         <h1 className="max-w-lg text-4xl font-semibold leading-tight tracking-tight text-black dark:text-zinc-50 sm:text-5xl">
@@ -49,11 +51,19 @@ export default function Home() {
           ))}
         </div>
 
-        <div className="mt-14 w-full rounded-xl border border-dashed border-black/[.12] p-5 text-sm text-zinc-500 dark:border-white/[.15] dark:text-zinc-500">
-          Stage 1 checkpoint: framework installed, hello-world page running
-          locally. Database schema (Flights, Airlines, Airports,
-          AircraftTypes), the flight-entry CRUD page, and the filterable
-          stats report land in Stage 2.
+        <div className="mt-10 flex flex-wrap gap-3">
+          <Link
+            href="/flights"
+            className="inline-flex items-center rounded-md bg-black px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 dark:bg-zinc-50 dark:text-black dark:hover:bg-zinc-200"
+          >
+            Open flight log
+          </Link>
+          <Link
+            href="/report"
+            className="inline-flex items-center rounded-md border border-black/[.12] px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:border-white/[.18] dark:text-zinc-300 dark:hover:bg-zinc-900"
+          >
+            View report
+          </Link>
         </div>
 
         <footer className="mt-10 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-400 dark:text-zinc-600">
@@ -61,7 +71,7 @@ export default function Home() {
           <span aria-hidden>·</span>
           <span>Next.js + TypeScript + Tailwind</span>
           <span aria-hidden>·</span>
-          <span>PostgreSQL (Neon) — coming in Stage 2</span>
+          <span>PostgreSQL</span>
         </footer>
       </main>
     </div>

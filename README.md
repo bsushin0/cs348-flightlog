@@ -1,36 +1,67 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AeroLog
 
-## Getting Started
+AeroLog is a flight log for anyone who flies. You can log flights you piloted, flew on as a passenger, or spotted from the ground, then filter your log and see totals.
 
-First, run the development server:
+CS 348 project, Stage 2. Built with Next.js (App Router), TypeScript, Tailwind CSS, and PostgreSQL.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## What Stage 2 covers
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+**Requirement 1: flight log (insert, update, delete)**
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- `/flights` lists every flight with Edit and Delete on each row.
+- `/flights/new` adds a flight. `/flights/[id]/edit` changes or deletes one.
+- The Airline, From, To, and Aircraft type dropdowns are filled from the `airlines`, `airports`, and `aircraft_types` tables when the page loads. Nothing is hardcoded, so adding a row to one of those tables makes it show up in the form.
+- The form checks the input before it saves. Duration is required unless the role is "spotted", since you usually don't know how long a flight you spotted took.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+**Requirement 2: filterable report**
 
-## Learn More
+- `/report` filters by date range, role, airline, aircraft type, aircraft category, and airport (counts a flight if it left from or landed at that airport).
+- For the filtered flights it shows the flight count, total hours, average and longest duration, number of airports visited, and the most visited airport.
+- It also breaks the results down by aircraft type and by role, lists the top airports, and shows the matching flights.
+- The filters go in the URL, so a report can be bookmarked or shared.
 
-To learn more about Next.js, take a look at the following resources:
+## Database
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Main table: `flights`. Supporting tables: `airlines`, `airports`, `aircraft_types`. Each flight points to one aircraft type, an origin airport, a destination airport, and optionally an airline (private flights have none).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- `db/schema.sql` creates the tables, constraints, and indexes.
+- `db/seed.sql` loads sample data (10 airlines, 15 airports, 13 aircraft types, 30 flights).
 
-## Deploy on Vercel
+All queries use parameter placeholders (`$1`, `$2`, ...) through the `pg` driver, so user input never gets pasted into the SQL text. The report builds its WHERE clause from whichever filters are set, but only the placeholders go into the query string.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Running it
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Use Node 22 or 24 (LTS). Node 25 breaks Tailwind's native build.
+
+1. Install packages:
+
+   ```
+   npm install
+   ```
+
+2. Create `.env.local` in the project root with your Postgres connection string (Neon or local):
+
+   ```
+   DATABASE_URL=postgresql://user:password@host/dbname?sslmode=require
+   ```
+
+3. Create the tables and load the sample data. This drops and recreates the AeroLog tables:
+
+   ```
+   npm run db:reset
+   ```
+
+4. Start the app and open http://localhost:3000:
+
+   ```
+   npm run dev
+   ```
+
+## Files
+
+- `src/lib/db.ts`: connection pool and the shared `query` helper
+- `src/lib/flights.ts`: flight queries (list, get, insert, update, delete) and dropdown lookups
+- `src/lib/report.ts`: report filters and the aggregate queries
+- `src/app/flights/`: flight list, add and edit pages, form, and server actions
+- `src/app/report/page.tsx`: report page
+- `scripts/db-reset.mjs`: runs the schema and seed files against `DATABASE_URL`
