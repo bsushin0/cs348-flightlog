@@ -1,34 +1,32 @@
 import { notFound } from "next/navigation";
-import { getFlight, getLookups } from "@/lib/flights";
-import { card } from "@/components/ui";
+import { getFlight } from "@/lib/flights";
+import { getFormLookups } from "@/lib/lookups";
 import FlightForm from "../../FlightForm";
-import DeleteButton from "../../DeleteButton";
-import { updateFlightAction } from "../../actions";
+import { updateFlight } from "../../actions";
 
-export default async function EditFlightPage({ params }: PageProps<"/flights/[id]/edit">) {
-  const { id } = await params;
-  if (!/^\d+$/.test(id)) notFound();
-  const flightId = Number(id);
+export const dynamic = "force-dynamic";
 
-  const [flight, lookups] = await Promise.all([getFlight(flightId), getLookups()]);
+export default async function EditFlightPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id: rawId } = await params;
+  const id = /^\d+$/.test(rawId) ? Number(rawId) : NaN;
+  if (!Number.isSafeInteger(id)) notFound();
+
+  const [flight, lookups] = await Promise.all([getFlight(id), getFormLookups()]);
   if (!flight) notFound();
 
   return (
     <main className="mx-auto w-full max-w-3xl px-6 py-10">
-      <div className="flex items-end justify-between">
-        <h1 className="text-2xl font-semibold text-black dark:text-zinc-50">
-          Edit flight #{flight.flight_id}
-        </h1>
-        <DeleteButton flightId={flight.flight_id} label="Delete flight" />
-      </div>
-      <div className={`${card} mt-6`}>
-        <FlightForm
-          action={updateFlightAction.bind(null, flight.flight_id)}
-          {...lookups}
-          flight={flight}
-          submitLabel="Save changes"
-        />
-      </div>
+      <h1 className="mb-6 text-2xl font-semibold">Edit flight</h1>
+      <FlightForm
+        action={updateFlight.bind(null, id)}
+        initial={flight}
+        submitLabel="Save changes"
+        {...lookups}
+      />
     </main>
   );
 }

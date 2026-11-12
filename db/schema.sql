@@ -1,59 +1,64 @@
--- AeroLog schema (PostgreSQL)
--- Main table: flights. Supporting tables: airlines, airports, aircraft_types.
--- Running this file drops and recreates every AeroLog table.
-
-DROP TABLE IF EXISTS flights;
-DROP TABLE IF EXISTS aircraft_types;
-DROP TABLE IF EXISTS airports;
-DROP TABLE IF EXISTS airlines;
+-- AeroLog schema (PostgreSQL). Safe to re-run: drops and recreates everything.
+DROP TABLE IF EXISTS flights CASCADE;
+DROP TABLE IF EXISTS flight_roles CASCADE;
+DROP TABLE IF EXISTS aircraft_types CASCADE;
+DROP TABLE IF EXISTS airports CASCADE;
+DROP TABLE IF EXISTS airlines CASCADE;
 
 CREATE TABLE airlines (
-    airline_id  SERIAL PRIMARY KEY,
-    name        VARCHAR(100) NOT NULL UNIQUE,
-    iata_code   CHAR(2) UNIQUE,
-    icao_code   CHAR(3) UNIQUE,
-    country     VARCHAR(60) NOT NULL
+  airline_id  SERIAL PRIMARY KEY,
+  name        TEXT NOT NULL,
+  iata_code   CHAR(2) NOT NULL UNIQUE,
+  icao_code   CHAR(3) NOT NULL UNIQUE,
+  country     TEXT NOT NULL
 );
 
 CREATE TABLE airports (
-    airport_id  SERIAL PRIMARY KEY,
-    iata_code   CHAR(3) NOT NULL UNIQUE,
-    icao_code   CHAR(4) UNIQUE,
-    name        VARCHAR(120) NOT NULL,
-    city        VARCHAR(80) NOT NULL,
-    country     VARCHAR(60) NOT NULL
+  airport_id  SERIAL PRIMARY KEY,
+  iata_code   CHAR(3) NOT NULL UNIQUE,
+  icao_code   CHAR(4) NOT NULL UNIQUE,
+  name        TEXT NOT NULL,
+  city        TEXT NOT NULL,
+  country     TEXT NOT NULL,
+  latitude    NUMERIC(8,5) NOT NULL CHECK (latitude  BETWEEN -90  AND 90),
+  longitude   NUMERIC(8,5) NOT NULL CHECK (longitude BETWEEN -180 AND 180)
 );
 
 CREATE TABLE aircraft_types (
-    aircraft_type_id SERIAL PRIMARY KEY,
-    manufacturer     VARCHAR(60) NOT NULL,
-    model            VARCHAR(60) NOT NULL,
-    icao_code        VARCHAR(4) UNIQUE,
-    category         VARCHAR(20) NOT NULL
-        CHECK (category IN ('Airliner', 'Regional', 'Business Jet', 'General Aviation', 'Helicopter')),
-    UNIQUE (manufacturer, model)
+  aircraft_type_id SERIAL PRIMARY KEY,
+  icao_code        TEXT NOT NULL UNIQUE,
+  manufacturer     TEXT NOT NULL,
+  model            TEXT NOT NULL,
+  category         TEXT NOT NULL
+);
+
+-- Lookup table so the allowed roles live in the database, not in the UI code.
+CREATE TABLE flight_roles (
+  role_code   TEXT PRIMARY KEY,
+  label       TEXT NOT NULL,
+  onboard     BOOLEAN NOT NULL   -- TRUE if the user was actually on the aircraft (counts toward hours/distance)
 );
 
 CREATE TABLE flights (
-    flight_id              SERIAL PRIMARY KEY,
-    flight_date            DATE NOT NULL,
-    role                   VARCHAR(10) NOT NULL
-        CHECK (role IN ('piloted', 'passenger', 'spotted')),
-    flight_number          VARCHAR(10),
-    airline_id             INT REFERENCES airlines (airline_id) ON DELETE RESTRICT,
-    aircraft_type_id       INT NOT NULL REFERENCES aircraft_types (aircraft_type_id) ON DELETE RESTRICT,
-    origin_airport_id      INT NOT NULL REFERENCES airports (airport_id) ON DELETE RESTRICT,
-    destination_airport_id INT NOT NULL REFERENCES airports (airport_id) ON DELETE RESTRICT,
-    duration_minutes       INT CHECK (duration_minutes IS NULL OR duration_minutes BETWEEN 1 and 1440),
-    tail_number            VARCHAR(10),
-    notes                  VARCHAR(500),
-    created_at             TIMESTAMPTZ NOT NULL DEFAULT now()
+  flight_id           SERIAL PRIMARY KEY,
+  flight_date         DATE NOT NULL,
+  role_code           TEXT NOT NULL REFERENCES flight_roles(role_code) ON DELETE RESTRICT,
+  airline_id          INTEGER REFERENCES airlines(airline_id) ON DELETE RESTRICT,   -- NULL for general aviation
+  flight_number       TEXT,
+  aircraft_type_id    INTEGER NOT NULL REFERENCES aircraft_types(aircraft_type_id) ON DELETE RESTRICT,
+  registration        TEXT,
+  origin_airport_id   INTEGER NOT NULL REFERENCES airports(airport_id) ON DELETE RESTRICT,
+  dest_airport_id     INTEGER NOT NULL REFERENCES airports(airport_id) ON DELETE RESTRICT,
+  duration_minutes    INTEGER CHECK (duration_minutes > 0),                          -- NULL when spotted (unknown)
+  notes               TEXT,
+  created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+  -- origin and destination may match: local pattern flights take off and land at the same airport
 );
 
--- Indexes for the columns the report filters and groups on.
-CREATE INDEX idx_flights_date          ON flights (flight_date);
-CREATE INDEX idx_flights_role          ON flights (role);
-CREATE INDEX idx_flights_airline       ON flights (airline_id);
+-- Indexes for the report and the flight list (justified in detail in Stage 3).
+CREATE INDEX idx_flights_date          ON flights (flight_date DESC);
+CREATE INDEX idx_flights_role_date     ON flights (role_code, flight_date);
 CREATE INDEX idx_flights_aircraft_type ON flights (aircraft_type_id);
+CREATE INDEX idx_flights_airline       ON flights (airline_id);
 CREATE INDEX idx_flights_origin        ON flights (origin_airport_id);
-CREATE INDEX idx_flights_destination   ON flights (destination_airport_id);
+CREATE INDEX idx_flights_dest          ON flights (dest_airport_id);

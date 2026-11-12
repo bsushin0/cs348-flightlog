@@ -1,17 +1,18 @@
 "use client";
 
-import { deleteFlightAction } from "./actions";
+import { deleteFlight } from "./actions";
 
-export default function DeleteButton({ flightId, label = "Delete" }: { flightId: number; label?: string }) {
+export default function DeleteButton({ id, summary }: { id: number; summary: string }) {
   return (
     <form
-      action={deleteFlightAction.bind(null, flightId)}
+      action={deleteFlight}
       onSubmit={(e) => {
-        if (!confirm("Delete this flight? This can't be undone.")) e.preventDefault();
+        if (!confirm(`Delete this flight?\n${summary}`)) e.preventDefault();
       }}
     >
-      <button type="submit" className="text-sm text-red-600 hover:underline">
-        {label}
+      <input type="hidden" name="flight_id" value={id} />
+      <button type="submit" className="text-red-600 hover:underline dark:text-red-400">
+        Delete
       </button>
     </form>
   );

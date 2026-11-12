@@ -1,24 +1,16 @@
-import { connection } from "next/server";
-import { getLookups } from "@/lib/flights";
-import { card } from "@/components/ui";
+import { getFormLookups } from "@/lib/lookups";
 import FlightForm from "../FlightForm";
-import { createFlightAction } from "../actions";
+import { createFlight } from "../actions";
+
+export const dynamic = "force-dynamic";
 
 export default async function NewFlightPage() {
-  await connection();
-  const { airlines, airports, aircraftTypes } = await getLookups();
+  // The dropdown options are read from the database on every request.
+  const lookups = await getFormLookups();
   return (
     <main className="mx-auto w-full max-w-3xl px-6 py-10">
-      <h1 className="text-2xl font-semibold text-black dark:text-zinc-50">Add a flight</h1>
-      <div className={`${card} mt-6`}>
-        <FlightForm
-          action={createFlightAction}
-          airlines={airlines}
-          airports={airports}
-          aircraftTypes={aircraftTypes}
-          submitLabel="Add flight"
-        />
-      </div>
+      <h1 className="mb-6 text-2xl font-semibold">Add a flight</h1>
+      <FlightForm action={createFlight} submitLabel="Add flight" {...lookups} />
     </main>
   );
 }

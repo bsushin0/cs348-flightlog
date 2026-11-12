@@ -1,163 +1,128 @@
 import { query } from "./db";
-import { ROLES, type FlightRow } from "./flights";
 
 export type ReportFilters = {
-  from: string;
-  to: string;
-  role: string;
-  airlineId: string;
-  aircraftTypeId: string;
-  category: string;
-  airportId: string;
+  from: string | null;       // YYYY-MM-DD
+  to: string | null;         // YYYY-MM-DD
+  roles: string[];           // empty = all roles
+  category: string | null;   // aircraft category, null = all
+  airlineId: number | null;  // null = all airlines
+  minMinutes: number | null; // null = no minimum
 };
-
-type Params = Record<string, string | string[] | undefined>;
-
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const ID_RE = /^\d+$/;
-export const CATEGORIES = ["Airliner", "Regional", "Business Jet", "General Aviation", "Helicopter"];
-
-function one(v: string | string[] | undefined) {
-  return (Array.isArray(v) ? v[0] : v)?.trim() ?? "";
-}
-
-// Anything that doesn't look valid is dropped, so a bad URL just means "no filter".
-export function parseFilters(sp: Params): ReportFilters {
-  const from = one(sp.from);
-  const to = one(sp.to);
-  const role = one(sp.role);
-  const airlineId = one(sp.airline);
-  const aircraftTypeId = one(sp.aircraft);
-  const category = one(sp.category);
-  const airportId = one(sp.airport);
-  return {
-    from: DATE_RE.test(from) ? from : "",
-    to: DATE_RE.test(to) ? to : "",
-    role: (ROLES as readonly string[]).includes(role) ? role : "",
-    airlineId: ID_RE.test(airlineId) ? airlineId : "",
-    aircraftTypeId: ID_RE.test(aircraftTypeId) ? aircraftTypeId : "",
-    category: CATEGORIES.includes(category) ? category : "",
-    airportId: ID_RE.test(airportId) ? airportId : "",
-  };
-}
-
-// Builds the WHERE clause from the filters. Only placeholders ($n) go into the
-// SQL text; the filter values themselves are passed separately as parameters.
-function buildWhere(f: ReportFilters) {
-  const clauses: string[] = [];
-  const params: unknown[] = [];
-  const add = (sql: string, value: unknown) => {
-    params.push(value);
-    clauses.push(sql.replace("?", `$${params.length}`));
-  };
-  if (f.from) add("f.flight_date >= ?", f.from);
-  if (f.to) add("f.flight_date <= ?", f.to);
-  if (f.role) add("f.role = ?", f.role);
-  if (f.airlineId) add("f.airline_id = ?", Number(f.airlineId));
-  if (f.aircraftTypeId) add("f.aircraft_type_id = ?", Number(f.aircraftTypeId));
-  if (f.category) add("t.category = ?", f.category);
-  if (f.airportId) {
-    params.push(Number(f.airportId));
-    const n = `$${params.length}`;
-    clauses.push(`(f.origin_airport_id = ${n} OR f.destination_airport_id = ${n})`);
-  }
-  return { where: clauses.length ? `WHERE ${clauses.join(" AND ")}` : "", params };
-}
-
-const FROM_JOINS = `
-  FROM flights f
-  LEFT JOIN airlines al ON al.airline_id = f.airline_id
-  JOIN aircraft_types t ON t.aircraft_type_id = f.aircraft_type_id
-  JOIN airports o ON o.airport_id = f.origin_airport_id
-  JOIN airports d ON d.airport_id = f.destination_airport_id`;
 
 export type Summary = {
-  flight_count: number;
-  timed_count: number;
-  total_minutes: number;
-  avg_minutes: number | null;
-  longest_minutes: number | null;
-  airport_count: number;
-};
-
-export type AirportVisit = { iata_code: string; name: string; visits: number };
-export type TypeBreakdown = {
-  aircraft: string;
-  category: string;
   flights: number;
   total_minutes: number;
   avg_minutes: number | null;
+  longest_minutes: number | null;
+  total_nm: number;
 };
-export type RoleBreakdown = { role: string; flights: number; total_minutes: number };
+export type AirportCount = { iata_code: string; name: string; visits: number };
+export type TypeBreakdown = {
+  icao_code: string; label: string; category: string; flights: number; minutes: number;
+};
+export type RoleBreakdown = { label: string; flights: number; minutes: number };
+export type ReportFlight = {
+  flight_id: number; flight_date: string; role_label: string; route: string;
+  airline_name: string | null; aircraft_label: string; duration_minutes: number | null;
+};
 
-export async function runReport(f: ReportFilters) {
-  const { where, params } = buildWhere(f);
+// Builds the WHERE clause. Values never get pasted into the SQL string:
+// each one is pushed onto `params` and referenced as $1, $2, ...
+function buildWhere(f: ReportFilters) {
+  const conds: string[] = [];
+  const params: unknown[] = [];
+  const add = (sql: string, value: unknown) => {
+    params.push(value);
+    conds.push(sql.replace("?", `$${params.length}`));
+  };
+  if (f.from) add("f.flight_date >= ?::date", f.from);
+  if (f.to) add("f.flight_date <= ?::date", f.to);
+  if (f.roles.length > 0) add("f.role_code = ANY(?::text[])", f.roles);
+  if (f.category) add("at.category = ?", f.category);
+  if (f.airlineId !== null) add("f.airline_id = ?", f.airlineId);
+  if (f.minMinutes !== null) add("f.duration_minutes >= ?", f.minMinutes);
+  return { where: conds.length ? `WHERE ${conds.join(" AND ")}` : "", params };
+}
 
-  const summaryQ = query<Summary>(
-    `SELECT COUNT(*)::int AS flight_count,
-            COUNT(f.duration_minutes)::int AS timed_count,
-            COALESCE(SUM(f.duration_minutes), 0)::int AS total_minutes,
-            ROUND(AVG(f.duration_minutes))::int AS avg_minutes,
-            MAX(f.duration_minutes) AS longest_minutes,
-            (SELECT COUNT(DISTINCT a) FROM (
-                SELECT f.origin_airport_id AS a ${FROM_JOINS} ${where}
-                UNION
-                SELECT f.destination_airport_id ${FROM_JOINS} ${where}) x)::int AS airport_count
-     ${FROM_JOINS} ${where}`,
-    params,
-  );
+// Every report section starts from the same filtered set of flights.
+// Distance is the great-circle (haversine) distance in nautical miles,
+// worked out from the airport coordinates.
+const FILTERED_CTE = (where: string) => `
+  WITH filtered AS (
+    SELECT f.flight_id, f.flight_date, f.role_code, r.label AS role_label, r.onboard,
+           f.duration_minutes, f.origin_airport_id, f.dest_airport_id,
+           al.name AS airline_name,
+           at.icao_code, at.category, at.manufacturer || ' ' || at.model AS aircraft_label,
+           o.iata_code || ' → ' || d.iata_code AS route,
+           2 * 3440.065 * asin(sqrt(
+             sin(radians((d.latitude - o.latitude)::float8) / 2) ^ 2 +
+             cos(radians(o.latitude::float8)) * cos(radians(d.latitude::float8)) *
+             sin(radians((d.longitude - o.longitude)::float8) / 2) ^ 2
+           )) AS nm
+      FROM flights f
+      JOIN flight_roles r    ON r.role_code = f.role_code
+      JOIN aircraft_types at ON at.aircraft_type_id = f.aircraft_type_id
+      JOIN airports o        ON o.airport_id = f.origin_airport_id
+      JOIN airports d        ON d.airport_id = f.dest_airport_id
+      LEFT JOIN airlines al  ON al.airline_id = f.airline_id
+      ${where}
+  )`;
 
-  // An airport counts once per flight that departs from or arrives at it.
-  const topAirportsQ = query<AirportVisit>(
-    `SELECT ap.iata_code, ap.name, COUNT(*)::int AS visits
-     FROM (SELECT f.origin_airport_id AS airport_id ${FROM_JOINS} ${where}
-           UNION ALL
-           SELECT f.destination_airport_id ${FROM_JOINS} ${where}) v
-     JOIN airports ap ON ap.airport_id = v.airport_id
-     GROUP BY ap.iata_code, ap.name
-     ORDER BY visits DESC, ap.iata_code
-     LIMIT 5`,
-    params,
-  );
+export async function runReport(filters: ReportFilters) {
+  const { where, params } = buildWhere(filters);
+  const cte = FILTERED_CTE(where);
 
-  const byTypeQ = query<TypeBreakdown>(
-    `SELECT t.manufacturer || ' ' || t.model AS aircraft, t.category,
-            COUNT(*)::int AS flights,
-            COALESCE(SUM(f.duration_minutes), 0)::int AS total_minutes,
-            ROUND(AVG(f.duration_minutes))::int AS avg_minutes
-     ${FROM_JOINS} ${where}
-     GROUP BY t.aircraft_type_id, t.manufacturer, t.model, t.category
-     ORDER BY flights DESC, total_minutes DESC`,
-    params,
-  );
-
-  const byRoleQ = query<RoleBreakdown>(
-    `SELECT f.role, COUNT(*)::int AS flights,
-            COALESCE(SUM(f.duration_minutes), 0)::int AS total_minutes
-     ${FROM_JOINS} ${where}
-     GROUP BY f.role
-     ORDER BY flights DESC`,
-    params,
-  );
-
-  const flightsQ = query<FlightRow>(
-    `SELECT f.flight_id, to_char(f.flight_date, 'YYYY-MM-DD') AS flight_date, f.role,
-            f.flight_number, f.airline_id, al.name AS airline_name,
-            f.aircraft_type_id, t.manufacturer || ' ' || t.model AS aircraft,
-            f.origin_airport_id, o.iata_code AS origin,
-            f.destination_airport_id, d.iata_code AS destination,
-            f.duration_minutes, f.tail_number, f.notes
-     ${FROM_JOINS} ${where}
-     ORDER BY f.flight_date DESC, f.flight_id DESC`,
-    params,
-  );
-
-  const [summary, topAirports, byType, byRole, flights] = await Promise.all([
-    summaryQ,
-    topAirportsQ,
-    byTypeQ,
-    byRoleQ,
-    flightsQ,
+  const [summary, airports, byType, byRole, flights] = await Promise.all([
+    query<Summary>(
+      `${cte}
+       SELECT COUNT(*)::int AS flights,
+              COALESCE(SUM(duration_minutes), 0)::int AS total_minutes,
+              ROUND(AVG(duration_minutes))::int AS avg_minutes,
+              MAX(duration_minutes) AS longest_minutes,
+              COALESCE(ROUND(SUM(nm) FILTER (WHERE onboard)), 0)::int AS total_nm
+         FROM filtered`,
+      params,
+    ),
+    query<AirportCount>(
+      `${cte}
+       SELECT a.iata_code, a.name, COUNT(*)::int AS visits
+         FROM (SELECT origin_airport_id AS airport_id FROM filtered
+               UNION ALL
+               SELECT dest_airport_id FROM filtered) v
+         JOIN airports a ON a.airport_id = v.airport_id
+        GROUP BY a.airport_id, a.iata_code, a.name
+        ORDER BY visits DESC, a.iata_code
+        LIMIT 5`,
+      params,
+    ),
+    query<TypeBreakdown>(
+      `${cte}
+       SELECT icao_code, aircraft_label AS label, category,
+              COUNT(*)::int AS flights,
+              COALESCE(SUM(duration_minutes), 0)::int AS minutes
+         FROM filtered
+        GROUP BY icao_code, aircraft_label, category
+        ORDER BY flights DESC, icao_code`,
+      params,
+    ),
+    query<RoleBreakdown>(
+      `${cte}
+       SELECT role_label AS label, COUNT(*)::int AS flights,
+              COALESCE(SUM(duration_minutes), 0)::int AS minutes
+         FROM filtered
+        GROUP BY role_label
+        ORDER BY flights DESC, role_label`,
+      params,
+    ),
+    query<ReportFlight>(
+      `${cte}
+       SELECT flight_id, to_char(flight_date, 'YYYY-MM-DD') AS flight_date,
+              role_label, route, airline_name, aircraft_label, duration_minutes
+         FROM filtered
+        ORDER BY filtered.flight_date DESC, flight_id DESC`,
+      params,
+    ),
   ]);
-  return { summary: summary[0], topAirports, byType, byRole, flights };
+
+  return { summary: summary[0], airports, byType, byRole, flights };
 }

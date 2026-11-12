@@ -1,6 +1,6 @@
 // Creates the AeroLog tables and loads the sample data.
-// Usage: npm run db:reset   (reads DATABASE_URL from .env.local)
-// Warning: this drops and recreates the AeroLog tables.
+// Usage: npm run db:setup           (schema + sample data)
+//        npm run db:setup -- --schema-only
 import { readFile } from "node:fs/promises";
 import pg from "pg";
 
@@ -10,16 +10,18 @@ if (!url) {
   process.exit(1);
 }
 
+const files = process.argv.includes("--schema-only")
+  ? ["schema.sql"]
+  : ["schema.sql", "seed.sql"];
+
 const client = new pg.Client({ connectionString: url });
 await client.connect();
 try {
-  for (const file of ["db/schema.sql", "db/seed.sql"]) {
-    const sql = await readFile(new URL(`../${file}`, import.meta.url), "utf8");
+  for (const file of files) {
+    const sql = await readFile(new URL(file, import.meta.url), "utf8");
     await client.query(sql);
     console.log(`ran ${file}`);
   }
-  const { rows } = await client.query("SELECT COUNT(*)::int AS n FROM flights");
-  console.log(`done: ${rows[0].n} flights loaded`);
 } finally {
   await client.end();
 }
