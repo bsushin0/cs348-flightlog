@@ -7,6 +7,7 @@ export const dynamic = "force-dynamic"; // always read the current rows
 
 const messages: Record<string, string> = {
   created: "Flight added.",
+  "created-round-trip": "Flight and return flight added.",
   updated: "Flight updated.",
   deleted: "Flight deleted.",
 };

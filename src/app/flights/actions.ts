@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { deleteFlightRow, insertFlight, updateFlightRow } from "@/lib/flights";
+import { deleteFlightRow, insertFlight, insertRoundTrip, updateFlightRow } from "@/lib/flights";
 import { parseFlightForm } from "@/lib/validation";
 
 export type FormState = { error?: string };
@@ -24,13 +24,23 @@ function refreshPages() {
 export async function createFlight(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = parseFlightForm(formData);
   if (!parsed.ok) return { error: parsed.error };
+  const roundTrip = formData.get("round_trip") === "on";
   try {
-    await insertFlight(parsed.data);
+    if (roundTrip) {
+      const ret = formData.get("return_flight_number");
+      const retNum = typeof ret === "string" ? ret.trim().toUpperCase() : "";
+      if (retNum && !/^[A-Z0-9]{1,8}$/.test(retNum)) {
+        return { error: "Return flight number can only use letters and digits (max 8)." };
+      }
+      await insertRoundTrip(parsed.data, retNum || null);
+    } else {
+      await insertFlight(parsed.data);
+    }
   } catch (err) {
     return { error: friendlyDbError(err) };
   }
   refreshPages();
-  redirect("/flights?msg=created"); // redirect() throws, so it stays outside the try block
+  redirect(roundTrip ? "/flights?msg=created-round-trip" : "/flights?msg=created"); // redirect() throws, so it stays outside the try block
 }
 
 export async function updateFlight(id: number, _prev: FormState, formData: FormData): Promise<FormState> {

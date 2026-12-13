@@ -19,7 +19,8 @@ Stack: Next.js (App Router), TypeScript, Tailwind CSS, PostgreSQL on Neon, `pg` 
 - `src/app/flights/`: Requirement 1, add / edit / delete flights
 - `src/app/reports/`: Requirement 2, the filtered report
 - `docs/database-design.md`: Stage 2 database design
-- `docs/stage2-demo-script.md`: what I show in the Stage 2 demo
+- `docs/stage1-report.md`, `docs/stage2-report.md`, `docs/stage3-report.md`: what was added in each stage and how it works
+- `db/stage3-demo.mjs`, `db/stage3-explain.mjs`: scripts that show SQL injection protection, transactions, isolation levels and index speedups against the database
 
 ## AI Usage
 

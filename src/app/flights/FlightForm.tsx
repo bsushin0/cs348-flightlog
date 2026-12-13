@@ -126,6 +126,20 @@ export default function FlightForm({
           defaultValue={initial?.notes ?? ""} className={input} />
       </div>
 
+      {!initial && (
+        <fieldset className="rounded-lg border border-black/[.1] p-3 sm:col-span-2 dark:border-white/[.15]">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="round_trip" />
+            Also log the return flight (swaps From and To, same date, airline and aircraft)
+          </label>
+          <div className="mt-3 max-w-xs">
+            <label className={label} htmlFor="return_flight_number">Return flight number (optional)</label>
+            <input id="return_flight_number" name="return_flight_number" maxLength={8}
+              className={input} placeholder="UA1235" />
+          </div>
+        </fieldset>
+      )}
+
       <div className="flex gap-3 sm:col-span-2">
         <button type="submit" disabled={pending}
           className="rounded-lg bg-black px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-white dark:text-black">

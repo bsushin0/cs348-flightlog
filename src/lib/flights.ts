@@ -1,4 +1,4 @@
-import { query } from "./db";
+import { query, withTransaction } from "./db";
 
 export type FlightRow = {
   flight_id: number;
@@ -89,4 +89,34 @@ export async function updateFlightRow(id: number, f: FlightInput): Promise<boole
 
 export async function deleteFlightRow(id: number) {
   await query("DELETE FROM flights WHERE flight_id = $1", [id]);
+}
+
+const INSERT_FLIGHT_SQL = `INSERT INTO flights (flight_date, role_code, airline_id, flight_number, aircraft_type_id,
+                          registration, origin_airport_id, dest_airport_id, duration_minutes, notes)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`;
+
+function flightParams(f: FlightInput): unknown[] {
+  return [
+    f.flight_date, f.role_code, f.airline_id, f.flight_number, f.aircraft_type_id,
+    f.registration, f.origin_airport_id, f.dest_airport_id, f.duration_minutes, f.notes,
+  ];
+}
+
+// Logs a flight and its return leg as one unit. The return leg swaps origin and
+// destination and keeps the same date, role, airline and aircraft. Both inserts
+// are in one transaction: if the second fails, the first is rolled back too.
+// `returnFlightNumber` is optional because the return usually has its own number.
+export async function insertRoundTrip(f: FlightInput, returnFlightNumber: string | null) {
+  await withTransaction(async (q) => {
+    await q(INSERT_FLIGHT_SQL, flightParams(f));
+    await q(
+      INSERT_FLIGHT_SQL,
+      flightParams({
+        ...f,
+        flight_number: returnFlightNumber,
+        origin_airport_id: f.dest_airport_id,
+        dest_airport_id: f.origin_airport_id,
+      }),
+    );
+  });
 }
